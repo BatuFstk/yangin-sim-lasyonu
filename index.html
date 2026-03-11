@@ -1,0 +1,986 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Yangın Yayılım Simülasyonu</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Outfit:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+
+  :root {
+    --bg: #0a0a0f;
+    --panel: #12131a;
+    --border: #1e2030;
+    --text: #c8cad0;
+    --text-dim: #6b6e7b;
+    --accent: #ff5722;
+    --accent2: #ff9800;
+    --green: #4caf50;
+    --blue: #2196f3;
+    --red: #f44336;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Outfit', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  .app {
+    display: grid;
+    grid-template-columns: 320px 1fr;
+    grid-template-rows: auto 1fr;
+    height: 100vh;
+    gap: 0;
+  }
+
+  /* HEADER */
+  .header {
+    grid-column: 1 / -1;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    padding: 14px 28px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .header-left {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .logo-icon {
+    width: 38px; height: 38px;
+    background: linear-gradient(135deg, #ff5722, #ff9800);
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px;
+    box-shadow: 0 0 20px rgba(255,87,34,0.3);
+  }
+
+  .header h1 {
+    font-size: 1.2rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    background: linear-gradient(135deg, #ff5722, #ffab40);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  .header h1 span {
+    font-weight: 300;
+    -webkit-text-fill-color: var(--text-dim);
+  }
+
+  .header-stats {
+    display: flex;
+    gap: 24px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.78rem;
+  }
+
+  .stat-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .stat-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+  }
+
+  .stat-dot.trees { background: var(--green); }
+  .stat-dot.burning { background: var(--accent); box-shadow: 0 0 8px rgba(255,87,34,0.6); }
+  .stat-dot.burned { background: #555; }
+
+  /* SIDEBAR */
+  .sidebar {
+    background: var(--panel);
+    border-right: 1px solid var(--border);
+    padding: 20px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .sidebar::-webkit-scrollbar { width: 4px; }
+  .sidebar::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+  .section-title {
+    font-size: 0.65rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--text-dim);
+    margin-bottom: 8px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .section-title::before {
+    content: '';
+    width: 3px; height: 12px;
+    background: var(--accent);
+    border-radius: 2px;
+  }
+
+  .param-group {
+    background: rgba(255,255,255,0.02);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px;
+  }
+
+  .param-row {
+    margin-bottom: 14px;
+  }
+
+  .param-row:last-child { margin-bottom: 0; }
+
+  .param-label {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 6px;
+  }
+
+  .param-label span:first-child {
+    font-size: 0.82rem;
+    font-weight: 400;
+  }
+
+  .param-value {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.78rem;
+    color: var(--accent2);
+    background: rgba(255,152,0,0.1);
+    padding: 2px 8px;
+    border-radius: 4px;
+  }
+
+  input[type="range"] {
+    width: 100%;
+    -webkit-appearance: none;
+    height: 4px;
+    background: var(--border);
+    border-radius: 4px;
+    outline: none;
+  }
+
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 16px; height: 16px;
+    background: var(--accent);
+    border-radius: 50%;
+    cursor: pointer;
+    box-shadow: 0 0 10px rgba(255,87,34,0.4);
+    transition: transform 0.15s;
+  }
+
+  input[type="range"]::-webkit-slider-thumb:hover {
+    transform: scale(1.2);
+  }
+
+  /* Wind direction */
+  .wind-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px;
+    width: 120px;
+    margin: 0 auto;
+  }
+
+  .wind-btn {
+    width: 36px; height: 36px;
+    background: rgba(255,255,255,0.03);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text-dim);
+    font-size: 0.9rem;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s;
+  }
+
+  .wind-btn:hover { background: rgba(255,255,255,0.06); }
+  .wind-btn.active {
+    background: rgba(255,87,34,0.15);
+    border-color: var(--accent);
+    color: var(--accent);
+    box-shadow: 0 0 12px rgba(255,87,34,0.2);
+  }
+
+  .wind-btn.center-btn {
+    background: transparent;
+    border: none;
+    color: var(--text-dim);
+    font-size: 0.6rem;
+    cursor: default;
+  }
+
+  /* Buttons */
+  .btn-row {
+    display: flex;
+    gap: 8px;
+  }
+
+  .btn {
+    flex: 1;
+    padding: 12px 16px;
+    border: none;
+    border-radius: 10px;
+    font-family: 'Outfit', sans-serif;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+
+  .btn-start {
+    background: linear-gradient(135deg, #ff5722, #e64a19);
+    color: white;
+    box-shadow: 0 4px 15px rgba(255,87,34,0.3);
+  }
+  .btn-start:hover { box-shadow: 0 4px 20px rgba(255,87,34,0.5); transform: translateY(-1px); }
+
+  .btn-pause {
+    background: rgba(255,152,0,0.15);
+    color: var(--accent2);
+    border: 1px solid rgba(255,152,0,0.3);
+  }
+
+  .btn-reset {
+    background: rgba(255,255,255,0.05);
+    color: var(--text-dim);
+    border: 1px solid var(--border);
+  }
+  .btn-reset:hover { background: rgba(255,255,255,0.08); }
+
+  /* MAIN CANVAS AREA */
+  .main {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    position: relative;
+    background: radial-gradient(ellipse at center, #0f1018 0%, #0a0a0f 100%);
+  }
+
+  .canvas-wrapper {
+    position: relative;
+    border-radius: 16px;
+    overflow: hidden;
+    box-shadow: 0 0 40px rgba(0,0,0,0.5), inset 0 0 1px rgba(255,255,255,0.05);
+    border: 1px solid var(--border);
+  }
+
+  canvas {
+    display: block;
+    cursor: crosshair;
+  }
+
+  .canvas-overlay {
+    position: absolute;
+    top: 12px; left: 12px;
+    display: flex;
+    gap: 8px;
+  }
+
+  .overlay-badge {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.7rem;
+    padding: 4px 10px;
+    border-radius: 6px;
+    background: rgba(0,0,0,0.7);
+    backdrop-filter: blur(8px);
+    border: 1px solid rgba(255,255,255,0.08);
+  }
+
+  /* Legend */
+  .legend {
+    display: flex;
+    gap: 16px;
+    margin-top: 14px;
+    font-size: 0.75rem;
+    color: var(--text-dim);
+  }
+
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .legend-color {
+    width: 12px; height: 12px;
+    border-radius: 3px;
+  }
+
+  /* Chart area */
+  .chart-container {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px;
+    margin-top: 8px;
+  }
+
+  .chart-container .section-title { margin-bottom: 10px; }
+
+  /* Terrain selector */
+  .terrain-options {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+
+  .terrain-btn {
+    padding: 8px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: rgba(255,255,255,0.02);
+    color: var(--text-dim);
+    font-family: 'Outfit', sans-serif;
+    font-size: 0.78rem;
+    cursor: pointer;
+    text-align: center;
+    transition: all 0.2s;
+  }
+
+  .terrain-btn:hover { background: rgba(255,255,255,0.05); }
+  .terrain-btn.active {
+    background: rgba(33,150,243,0.12);
+    border-color: var(--blue);
+    color: var(--blue);
+  }
+
+  /* Speed control */
+  .speed-btns {
+    display: flex;
+    gap: 4px;
+  }
+
+  .speed-btn {
+    padding: 6px 12px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: rgba(255,255,255,0.02);
+    color: var(--text-dim);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.72rem;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .speed-btn.active {
+    background: rgba(255,87,34,0.12);
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  @media (max-width: 900px) {
+    .app {
+      grid-template-columns: 1fr;
+      grid-template-rows: auto auto 1fr;
+    }
+    .sidebar {
+      border-right: none;
+      border-bottom: 1px solid var(--border);
+      max-height: 40vh;
+    }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- HEADER -->
+  <div class="header">
+    <div class="header-left">
+      <div class="logo-icon">🔥</div>
+      <h1>YANGIN SİMÜLATÖRÜ <span>v2.0</span></h1>
+    </div>
+    <div class="header-stats">
+      <div class="stat-item"><div class="stat-dot trees"></div> Ağaç: <span id="statTrees">0</span></div>
+      <div class="stat-item"><div class="stat-dot burning"></div> Yanan: <span id="statBurning">0</span></div>
+      <div class="stat-item"><div class="stat-dot burned"></div> Kül: <span id="statBurned">0</span></div>
+      <div class="stat-item">⏱ Adım: <span id="statStep">0</span></div>
+    </div>
+  </div>
+
+  <!-- SIDEBAR -->
+  <div class="sidebar">
+    <div class="param-group">
+      <div class="section-title">Orman Parametreleri</div>
+      <div class="param-row">
+        <div class="param-label"><span>🌲 Ağaç Yoğunluğu</span><span class="param-value" id="valDensity">65%</span></div>
+        <input type="range" id="density" min="10" max="95" value="65">
+      </div>
+      <div class="param-row">
+        <div class="param-label"><span>💧 Nem Oranı</span><span class="param-value" id="valMoisture">20%</span></div>
+        <input type="range" id="moisture" min="0" max="80" value="20">
+      </div>
+    </div>
+
+    <div class="param-group">
+      <div class="section-title">Rüzgar</div>
+      <div class="param-row">
+        <div class="param-label"><span>💨 Rüzgar Hızı</span><span class="param-value" id="valWind">3</span></div>
+        <input type="range" id="windSpeed" min="0" max="10" value="3">
+      </div>
+      <div class="param-row">
+        <div class="param-label"><span>Yön</span></div>
+        <div class="wind-grid">
+          <button class="wind-btn" data-dir="NW" onclick="setWind('NW')">↖</button>
+          <button class="wind-btn" data-dir="N" onclick="setWind('N')">↑</button>
+          <button class="wind-btn" data-dir="NE" onclick="setWind('NE')">↗</button>
+          <button class="wind-btn" data-dir="W" onclick="setWind('W')">←</button>
+          <button class="wind-btn center-btn">●</button>
+          <button class="wind-btn" data-dir="E" onclick="setWind('E')">→</button>
+          <button class="wind-btn" data-dir="SW" onclick="setWind('SW')">↙</button>
+          <button class="wind-btn active" data-dir="S" onclick="setWind('S')">↓</button>
+          <button class="wind-btn" data-dir="SE" onclick="setWind('SE')">↘</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="param-group">
+      <div class="section-title">Arazi</div>
+      <div class="param-row">
+        <div class="param-label"><span>⛰️ Eğim</span><span class="param-value" id="valSlope">0°</span></div>
+        <input type="range" id="slope" min="0" max="45" value="0">
+      </div>
+      <div class="terrain-options">
+        <button class="terrain-btn active" data-terrain="flat" onclick="setTerrain('flat')">Düz</button>
+        <button class="terrain-btn" data-terrain="hill" onclick="setTerrain('hill')">Tepe</button>
+        <button class="terrain-btn" data-terrain="valley" onclick="setTerrain('valley')">Vadi</button>
+        <button class="terrain-btn" data-terrain="ridge" onclick="setTerrain('ridge')">Sırt</button>
+      </div>
+    </div>
+
+    <div class="param-group">
+      <div class="section-title">Simülasyon Hızı</div>
+      <div class="speed-btns">
+        <button class="speed-btn" data-speed="200" onclick="setSpeed(200)">0.5x</button>
+        <button class="speed-btn active" data-speed="100" onclick="setSpeed(100)">1x</button>
+        <button class="speed-btn" data-speed="50" onclick="setSpeed(50)">2x</button>
+        <button class="speed-btn" data-speed="20" onclick="setSpeed(20)">5x</button>
+      </div>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn btn-start" id="btnStart" onclick="startSim()">▶ Başlat</button>
+      <button class="btn btn-pause" id="btnPause" onclick="pauseSim()" style="display:none">⏸ Duraklat</button>
+    </div>
+    <button class="btn btn-reset" onclick="resetSim()">↺ Sıfırla</button>
+
+    <div class="chart-container">
+      <div class="section-title">Yayılım Grafiği</div>
+      <canvas id="chartCanvas" width="276" height="120"></canvas>
+    </div>
+  </div>
+
+  <!-- MAIN -->
+  <div class="main">
+    <div class="canvas-wrapper">
+      <canvas id="simCanvas"></canvas>
+      <div class="canvas-overlay">
+        <div class="overlay-badge" id="badgeStatus">⏹ Hazır</div>
+        <div class="overlay-badge" id="badgePercent">Yanan: 0%</div>
+      </div>
+    </div>
+    <div class="legend">
+      <div class="legend-item"><div class="legend-color" style="background:#1a472a"></div> Ağaç</div>
+      <div class="legend-item"><div class="legend-color" style="background:#ff5722"></div> Yanan</div>
+      <div class="legend-item"><div class="legend-color" style="background:linear-gradient(135deg,#ff9800,#ff5722)"></div> Alev</div>
+      <div class="legend-item"><div class="legend-color" style="background:#2a2a2a"></div> Kül</div>
+      <div class="legend-item"><div class="legend-color" style="background:#5d4037"></div> Toprak</div>
+      <div class="legend-item"><div class="legend-color" style="background:#1565c0"></div> Su</div>
+      <div class="legend-item"><div class="legend-color" style="background:#666"></div> Kayalık</div>
+    </div>
+    <p style="font-size:0.72rem; color:var(--text-dim); margin-top:8px;">🖱️ Haritaya tıklayarak yangın başlat | Sürükle: çoklu ateş noktası | Sağ tık: su/engel ekle</p>
+  </div>
+</div>
+
+<script>
+// ========== CONFIG ==========
+const COLS = 200, ROWS = 150;
+const CELL = 4;
+const EMPTY = 0, TREE = 1, BURNING = 2, BURNED = 3, WATER = 4, ROCK = 5;
+
+let grid = [], nextGrid = [];
+let running = false, paused = false, timer = null;
+let step = 0;
+let speed = 100;
+let windDir = 'S';
+let terrain = 'flat';
+let elevationMap = [];
+let chartData = { trees:[], burning:[], burned:[] };
+
+const canvas = document.getElementById('simCanvas');
+const ctx = canvas.getContext('2d');
+canvas.width = COLS * CELL;
+canvas.height = ROWS * CELL;
+
+const chartCanvas = document.getElementById('chartCanvas');
+const chartCtx = chartCanvas.getContext('2d');
+
+// ========== WIND OFFSETS ==========
+const windOffsets = {
+  'N':  {dx:0, dy:-1}, 'S':  {dx:0, dy:1},
+  'E':  {dx:1, dy:0},  'W':  {dx:-1,dy:0},
+  'NE': {dx:1, dy:-1}, 'NW': {dx:-1,dy:-1},
+  'SE': {dx:1, dy:1},  'SW': {dx:-1,dy:1}
+};
+
+// ========== COLORS ==========
+const treeColors = ['#1a5e2a','#1a6e30','#1b7a35','#1d4d25','#226b2e','#1a472a'];
+const burnColors = ['#ff5722','#ff6e40','#ff9100','#ffab00','#ff3d00','#dd2c00'];
+
+// ========== INIT ==========
+function initGrid() {
+  const density = parseInt(document.getElementById('density').value);
+  grid = [];
+  elevationMap = [];
+
+  for (let r = 0; r < ROWS; r++) {
+    grid[r] = [];
+    elevationMap[r] = [];
+    for (let c = 0; c < COLS; c++) {
+      elevationMap[r][c] = getElevation(r, c);
+      if (Math.random() * 100 < density) {
+        grid[r][c] = TREE;
+      } else {
+        grid[r][c] = EMPTY;
+      }
+    }
+  }
+
+  // Terrain features
+  if (terrain === 'valley' || terrain === 'ridge') {
+    addWaterFeature();
+  }
+
+  // Random rocks
+  for (let i = 0; i < COLS * ROWS * 0.005; i++) {
+    let rr = Math.floor(Math.random() * ROWS);
+    let cc = Math.floor(Math.random() * COLS);
+    let sz = Math.floor(Math.random() * 4) + 1;
+    for (let dr = -sz; dr <= sz; dr++) {
+      for (let dc = -sz; dc <= sz; dc++) {
+        let nr = rr + dr, nc = cc + dc;
+        if (nr >= 0 && nr < ROWS && nc >= 0 && nc < COLS && Math.random() < 0.6) {
+          grid[nr][nc] = ROCK;
+        }
+      }
+    }
+  }
+
+  step = 0;
+  chartData = { trees:[], burning:[], burned:[] };
+  render();
+  updateStats();
+}
+
+function getElevation(r, c) {
+  const slopeVal = parseInt(document.getElementById('slope').value);
+  let base = 0;
+  switch(terrain) {
+    case 'flat': base = 0; break;
+    case 'hill':
+      let dx = c - COLS/2, dy = r - ROWS/2;
+      base = Math.max(0, 50 - Math.sqrt(dx*dx + dy*dy) * 0.5);
+      break;
+    case 'valley':
+      base = Math.abs(c - COLS/2) * 0.4;
+      break;
+    case 'ridge':
+      base = Math.max(0, 40 - Math.abs(c - COLS/2) * 0.4);
+      break;
+  }
+  base += (r / ROWS) * slopeVal;
+  return base;
+}
+
+function addWaterFeature() {
+  let cx = Math.floor(COLS / 2);
+  for (let r = 0; r < ROWS; r++) {
+    let offset = Math.sin(r * 0.05) * 8;
+    for (let w = -2; w <= 2; w++) {
+      let c = cx + Math.floor(offset) + w;
+      if (c >= 0 && c < COLS) grid[r][c] = WATER;
+    }
+  }
+}
+
+// ========== SIMULATION STEP ==========
+function simStep() {
+  const moisture = parseInt(document.getElementById('moisture').value) / 100;
+  const windSpd = parseInt(document.getElementById('windSpeed').value);
+  const wind = windOffsets[windDir] || {dx:0, dy:0};
+
+  nextGrid = grid.map(row => [...row]);
+
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      if (grid[r][c] === BURNING) {
+        nextGrid[r][c] = BURNED;
+
+        // Spread to neighbors
+        for (let dr = -1; dr <= 1; dr++) {
+          for (let dc = -1; dc <= 1; dc++) {
+            if (dr === 0 && dc === 0) continue;
+            let nr = r + dr, nc = c + dc;
+            if (nr < 0 || nr >= ROWS || nc < 0 || nc >= COLS) continue;
+            if (grid[nr][nc] !== TREE) continue;
+
+            let prob = 0.3;
+
+            // Diagonal penalty
+            if (Math.abs(dr) + Math.abs(dc) === 2) prob *= 0.6;
+
+            // Wind effect
+            if (windSpd > 0) {
+              let dot = dr * wind.dy + dc * wind.dx;
+              if (dot > 0) prob += 0.12 * windSpd * dot;
+              else if (dot < 0) prob -= 0.04 * windSpd * Math.abs(dot);
+            }
+
+            // Moisture effect
+            prob *= (1 - moisture * 0.85);
+
+            // Slope effect (fire spreads faster uphill)
+            let elevDiff = elevationMap[nr][nc] - elevationMap[r][c];
+            if (elevDiff > 0) prob += elevDiff * 0.03;
+            else prob += elevDiff * 0.01;
+
+            // Ember/spotting for high winds
+            if (windSpd >= 6 && Math.random() < 0.02 * windSpd) {
+              let er = r + wind.dy * (Math.floor(Math.random()*5)+3);
+              let ec = c + wind.dx * (Math.floor(Math.random()*5)+3);
+              if (er >= 0 && er < ROWS && ec >= 0 && ec < COLS && grid[er][ec] === TREE) {
+                nextGrid[er][ec] = BURNING;
+              }
+            }
+
+            prob = Math.max(0, Math.min(1, prob));
+            if (Math.random() < prob) {
+              nextGrid[nr][nc] = BURNING;
+            }
+          }
+        }
+      }
+    }
+  }
+
+  grid = nextGrid;
+  step++;
+  render();
+  updateStats();
+  updateChart();
+
+  // Check if fire is done
+  let hasBurning = false;
+  for (let r = 0; r < ROWS; r++)
+    for (let c = 0; c < COLS; c++)
+      if (grid[r][c] === BURNING) { hasBurning = true; break; }
+
+  if (!hasBurning && running) {
+    stopSim();
+    document.getElementById('badgeStatus').textContent = '✅ Tamamlandı';
+  }
+}
+
+// ========== RENDER ==========
+function render() {
+  const imageData = ctx.createImageData(canvas.width, canvas.height);
+  const d = imageData.data;
+
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      let R, G, B;
+      const cell = grid[r][c];
+
+      if (cell === EMPTY) {
+        // Elevation-based brown
+        let e = elevationMap[r][c];
+        let base = 35 + e * 0.8;
+        R = Math.min(255, base + 15);
+        G = Math.min(255, base + 5);
+        B = Math.min(255, base - 10);
+      } else if (cell === TREE) {
+        let e = elevationMap[r][c];
+        let shade = Math.max(0.6, 1 - e * 0.008);
+        let hash = ((r * 7 + c * 13) % 6);
+        let col = treeColors[hash];
+        R = parseInt(col.substr(1,2),16) * shade;
+        G = parseInt(col.substr(3,2),16) * shade;
+        B = parseInt(col.substr(5,2),16) * shade;
+      } else if (cell === BURNING) {
+        let idx = Math.floor(Math.random() * burnColors.length);
+        let col = burnColors[idx];
+        R = parseInt(col.substr(1,2),16);
+        G = parseInt(col.substr(3,2),16);
+        B = parseInt(col.substr(5,2),16);
+      } else if (cell === BURNED) {
+        R = 30 + Math.random()*15;
+        G = 28 + Math.random()*10;
+        B = 25;
+      } else if (cell === WATER) {
+        R = 15; G = 80 + Math.random()*15; B = 170 + Math.random()*20;
+      } else if (cell === ROCK) {
+        let v = 80 + Math.random()*20;
+        R = v; G = v; B = v;
+      }
+
+      for (let pr = 0; pr < CELL; pr++) {
+        for (let pc = 0; pc < CELL; pc++) {
+          let idx = ((r * CELL + pr) * canvas.width + (c * CELL + pc)) * 4;
+          d[idx] = R;
+          d[idx+1] = G;
+          d[idx+2] = B;
+          d[idx+3] = 255;
+        }
+      }
+    }
+  }
+  ctx.putImageData(imageData, 0, 0);
+}
+
+// ========== STATS ==========
+function updateStats() {
+  let trees=0, burning=0, burned=0;
+  for (let r=0;r<ROWS;r++)
+    for (let c=0;c<COLS;c++) {
+      if(grid[r][c]===TREE) trees++;
+      else if(grid[r][c]===BURNING) burning++;
+      else if(grid[r][c]===BURNED) burned++;
+    }
+  document.getElementById('statTrees').textContent = trees;
+  document.getElementById('statBurning').textContent = burning;
+  document.getElementById('statBurned').textContent = burned;
+  document.getElementById('statStep').textContent = step;
+
+  let total = trees + burning + burned;
+  let pct = total > 0 ? ((burned + burning) / total * 100).toFixed(1) : 0;
+  document.getElementById('badgePercent').textContent = `Yanan: ${pct}%`;
+
+  chartData.trees.push(trees);
+  chartData.burning.push(burning);
+  chartData.burned.push(burned);
+}
+
+// ========== CHART ==========
+function updateChart() {
+  const w = chartCanvas.width, h = chartCanvas.height;
+  chartCtx.clearRect(0,0,w,h);
+
+  const maxLen = 200;
+  let trees = chartData.trees.slice(-maxLen);
+  let burning = chartData.burning.slice(-maxLen);
+  let burned = chartData.burned.slice(-maxLen);
+
+  if (trees.length < 2) return;
+
+  let maxVal = Math.max(...trees, ...burning, ...burned, 1);
+
+  function drawLine(data, color) {
+    chartCtx.beginPath();
+    chartCtx.strokeStyle = color;
+    chartCtx.lineWidth = 1.5;
+    for (let i = 0; i < data.length; i++) {
+      let x = (i / (maxLen-1)) * w;
+      let y = h - (data[i] / maxVal) * (h - 10) - 5;
+      if (i === 0) chartCtx.moveTo(x, y);
+      else chartCtx.lineTo(x, y);
+    }
+    chartCtx.stroke();
+  }
+
+  drawLine(trees, '#4caf50');
+  drawLine(burning, '#ff5722');
+  drawLine(burned, '#666');
+}
+
+// ========== CONTROLS ==========
+function startSim() {
+  if (paused) {
+    paused = false;
+    timer = setInterval(simStep, speed);
+    document.getElementById('btnStart').style.display = 'none';
+    document.getElementById('btnPause').style.display = 'flex';
+    document.getElementById('badgeStatus').textContent = '🔥 Simülasyon';
+    return;
+  }
+
+  // Eğer hiç yanan hücre yoksa otomatik yangın başlat
+  let hasFire = false;
+  for (let r = 0; r < ROWS && !hasFire; r++)
+    for (let c = 0; c < COLS && !hasFire; c++)
+      if (grid[r][c] === BURNING) hasFire = true;
+
+  if (!hasFire) {
+    // Rastgele 3 noktada yangın başlat
+    let ignited = 0;
+    let attempts = 0;
+    while (ignited < 3 && attempts < 1000) {
+      let r = Math.floor(Math.random() * ROWS);
+      let c = Math.floor(Math.random() * COLS);
+      if (grid[r][c] === TREE) {
+        // 3x3 alan ateşle
+        for (let dr = -1; dr <= 1; dr++) {
+          for (let dc = -1; dc <= 1; dc++) {
+            let nr = r+dr, nc = c+dc;
+            if (nr >= 0 && nr < ROWS && nc >= 0 && nc < COLS && grid[nr][nc] === TREE) {
+              grid[nr][nc] = BURNING;
+            }
+          }
+        }
+        ignited++;
+      }
+      attempts++;
+    }
+    render();
+    updateStats();
+  }
+
+  running = true;
+  paused = false;
+  timer = setInterval(simStep, speed);
+  document.getElementById('btnStart').style.display = 'none';
+  document.getElementById('btnPause').style.display = 'flex';
+  document.getElementById('badgeStatus').textContent = '🔥 Simülasyon';
+}
+
+function pauseSim() {
+  paused = true;
+  clearInterval(timer);
+  document.getElementById('btnStart').style.display = 'flex';
+  document.getElementById('btnStart').innerHTML = '▶ Devam';
+  document.getElementById('btnPause').style.display = 'none';
+  document.getElementById('badgeStatus').textContent = '⏸ Duraklatıldı';
+}
+
+function stopSim() {
+  running = false;
+  paused = false;
+  clearInterval(timer);
+  document.getElementById('btnStart').style.display = 'flex';
+  document.getElementById('btnStart').innerHTML = '▶ Başlat';
+  document.getElementById('btnPause').style.display = 'none';
+}
+
+function resetSim() {
+  stopSim();
+  initGrid();
+  document.getElementById('badgeStatus').textContent = '⏹ Hazır';
+}
+
+function setWind(dir) {
+  windDir = dir;
+  document.querySelectorAll('.wind-btn').forEach(b => b.classList.remove('active'));
+  document.querySelector(`.wind-btn[data-dir="${dir}"]`).classList.add('active');
+}
+
+function setTerrain(t) {
+  terrain = t;
+  document.querySelectorAll('.terrain-btn').forEach(b => b.classList.remove('active'));
+  document.querySelector(`.terrain-btn[data-terrain="${t}"]`).classList.add('active');
+  if (!running) initGrid();
+}
+
+function setSpeed(s) {
+  speed = s;
+  document.querySelectorAll('.speed-btn').forEach(b => b.classList.remove('active'));
+  document.querySelector(`.speed-btn[data-speed="${s}"]`).classList.add('active');
+  if (running && !paused) {
+    clearInterval(timer);
+    timer = setInterval(simStep, speed);
+  }
+}
+
+// Slider labels
+['density','moisture','windSpeed','slope'].forEach(id => {
+  const el = document.getElementById(id);
+  el.addEventListener('input', () => {
+    if (id === 'density') document.getElementById('valDensity').textContent = el.value + '%';
+    if (id === 'moisture') document.getElementById('valMoisture').textContent = el.value + '%';
+    if (id === 'windSpeed') document.getElementById('valWind').textContent = el.value;
+    if (id === 'slope') document.getElementById('valSlope').textContent = el.value + '°';
+  });
+});
+
+// Canvas click - ignite
+let isDrawing = false;
+canvas.addEventListener('mousedown', (e) => {
+  if (e.button === 2) return;
+  isDrawing = true;
+  igniteAt(e);
+});
+canvas.addEventListener('mousemove', (e) => {
+  if (isDrawing) igniteAt(e);
+});
+canvas.addEventListener('mouseup', () => isDrawing = false);
+canvas.addEventListener('mouseleave', () => isDrawing = false);
+
+function igniteAt(e) {
+  const rect = canvas.getBoundingClientRect();
+  const sx = canvas.width / rect.width;
+  const sy = canvas.height / rect.height;
+  const c = Math.floor((e.clientX - rect.left) * sx / CELL);
+  const r = Math.floor((e.clientY - rect.top) * sy / CELL);
+  if (r >= 0 && r < ROWS && c >= 0 && c < COLS) {
+    // Ignite area
+    for (let dr = -1; dr <= 1; dr++) {
+      for (let dc = -1; dc <= 1; dc++) {
+        let nr = r+dr, nc = c+dc;
+        if (nr >= 0 && nr < ROWS && nc >= 0 && nc < COLS && grid[nr][nc] === TREE) {
+          grid[nr][nc] = BURNING;
+        }
+      }
+    }
+    render();
+    updateStats();
+  }
+}
+
+// Right click - water/barrier
+canvas.addEventListener('contextmenu', (e) => {
+  e.preventDefault();
+  const rect = canvas.getBoundingClientRect();
+  const sx = canvas.width / rect.width;
+  const sy = canvas.height / rect.height;
+  const c = Math.floor((e.clientX - rect.left) * sx / CELL);
+  const r = Math.floor((e.clientY - rect.top) * sy / CELL);
+  if (r >= 0 && r < ROWS && c >= 0 && c < COLS) {
+    for (let dr = -2; dr <= 2; dr++) {
+      for (let dc = -2; dc <= 2; dc++) {
+        let nr = r+dr, nc = c+dc;
+        if (nr >= 0 && nr < ROWS && nc >= 0 && nc < COLS) {
+          grid[nr][nc] = WATER;
+        }
+      }
+    }
+    render();
+  }
+});
+
+// INIT
+initGrid();
+</script>
+</body>
+</html>
